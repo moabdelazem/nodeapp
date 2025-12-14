@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nodeapp
+  labels:
+    app: api
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      containers:
+        - name: nodeapp-container
+          image: moabdelazem/nodeapp:latest
+
+          resources:
+            requests:
+              cpu: "128m"
+              memory: "100Mi"
+            limits:
+              cpu: "250m"
+              memory: "500Mi"
+
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 42000
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 42000
+            initialDelaySeconds: 15
+            periodSeconds: 60
+          
+          env:
+            - name: PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: nodeapp-config
+                  key: server.port
+            - name: REDIS_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: nodeapp-config
+                  key: redis.host
+            - name: REDIS_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: nodeapp-config
+                  key: redis.port

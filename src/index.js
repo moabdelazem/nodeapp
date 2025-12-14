@@ -4,6 +4,7 @@ import process from "process"
 import morgan from "morgan"
 import os from "os"
 import helmet from "helmet"
+import { createClient } from "redis"
 
 // Load Environment Variables
 dotenv.config({ quiet: true })
@@ -11,6 +12,31 @@ dotenv.config({ quiet: true })
 const app = express();
 const PORT = process.env.PORT || 42333;
 const SHUTDOWN_TIMEOUT = 10000; // 10 seconds
+
+// Redis client setup
+const REDIS_HOST = process.env.REDIS_HOST || "localhost";
+const REDIS_PORT = process.env.REDIS_PORT || 6379;
+
+const redisClient = createClient({
+  socket: {
+    host: REDIS_HOST,
+    port: REDIS_PORT,
+  },
+});
+
+// Redis connection error handling
+redisClient.on("error", (err) => {
+  console.error("Redis Client Error:", err);
+});
+
+redisClient.on("connect", () => {
+  console.log("Redis Client Connected");
+});
+
+// Connect to Redis
+redisClient.connect().catch((err) => {
+  console.error("Failed to connect to Redis:", err);
+});
 
 // Security headers
 app.use(helmet());
@@ -51,6 +77,30 @@ app.get('/ready', (req, res) => {
   res.status(200).json({ status: 'ready' });
 });
 
+// Visit counter endpoint using Redis
+app.get('/visits', async (req, res) => {
+  try {
+    if (!redisClient.isOpen) {
+      await redisClient.connect();
+    }
+
+    // Increment visit count
+    const visits = await redisClient.incr('site:visits');
+
+    res.json({
+      visits: visits,
+      message: "Visit count retrieved successfully",
+      timestamp: new Date().toISOString()
+    });
+  } catch (err) {
+    console.error("Redis error in /visits:", err);
+    res.status(503).json({
+      error: "Service temporarily unavailable",
+      message: "Unable to connect to Redis"
+    });
+  }
+});
+
 // 404 handler
 app.use((req, res) => {
   res.status(404).json({ error: "Not found" });
@@ -84,9 +134,16 @@ const shutdown = (signal) => {
     process.exit(1);
   }, SHUTDOWN_TIMEOUT);
 
-  server.close(() => {
+  server.close(async () => {
     clearTimeout(timeout);
     console.log("HTTP server closed");
+
+    // Close Redis connection
+    if (redisClient.isOpen) {
+      await redisClient.quit();
+      console.log("Redis connection closed");
+    }
+
     process.exit(0);
   });
 }
