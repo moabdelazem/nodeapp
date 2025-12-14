@@ -1,0 +1,9 @@
+services:
+  node-app:
+    build:
+      context: .
+    ports:
+      - "8080:${PORT}"
+    env_file:
+      - .env
+    
