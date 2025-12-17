@@ -1,5 +1,5 @@
 services:
-  node-app:
+  nodeapp:
     build:
       context: .
     ports:
@@ -11,6 +11,18 @@ services:
     environment:
       - REDIS_HOST=redis
       - REDIS_PORT=6379
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    environment:
+      - VITE_API_URL=http://nodeapp:${PORT}
+    ports:
+      - "3000:80"
+    depends_on:
+      - nodeapp
+
   redis:
     image: redis:7-alpine
     ports:

@@ -1,13 +1,14 @@
-import express from "express"
-import dotenv from "dotenv"
-import process from "process"
-import morgan from "morgan"
-import os from "os"
-import helmet from "helmet"
-import { createClient } from "redis"
+import express from "express";
+import dotenv from "dotenv";
+import process from "process";
+import morgan from "morgan";
+import os from "os";
+import helmet from "helmet";
+import cors from "cors";
+import { createClient } from "redis";
 
 // Load Environment Variables
-dotenv.config({ quiet: true })
+dotenv.config({ quiet: true });
 
 const app = express();
 const PORT = process.env.PORT || 42333;
@@ -47,7 +48,20 @@ app.use(morgan(process.env.NODE_ENV === "production" ? "combined" : "dev"));
 // Parse JSON bodies
 app.use(express.json());
 
-app.get('/', (req, res) => {
+// Allow CORS from the Vite dev server (adjust via VITE_ORIGIN env var if needed)
+const allowedOrigins = process.env.ALLOWED_ORIGINS?.split(',') || ['http://localhost:5173'];
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin)) {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
+  credentials: true,
+}));
+
+app.get("/", (req, res) => {
   const memoryUsage = process.memoryUsage();
 
   const response = {
@@ -61,42 +75,42 @@ app.get('/', (req, res) => {
       memory: {
         rss: `${Math.round(memoryUsage.rss / 1024 / 1024)} MB`,
         heapTotal: `${Math.round(memoryUsage.heapTotal / 1024 / 1024)} MB`,
-      }
-    }
+      },
+    },
   };
   res.json(response);
 });
 
 // Simple health check for monitoring tools
-app.get('/health', (req, res) => {
-  res.status(200).json({ status: 'ok' });
+app.get("/health", (req, res) => {
+  res.status(200).json({ status: "ok" });
 });
 
 // Readiness check for container orchestration
-app.get('/ready', (req, res) => {
-  res.status(200).json({ status: 'ready' });
+app.get("/ready", (req, res) => {
+  res.status(200).json({ status: "ready" });
 });
 
 // Visit counter endpoint using Redis
-app.get('/visits', async (req, res) => {
+app.get("/visits", async (req, res) => {
   try {
     if (!redisClient.isOpen) {
       await redisClient.connect();
     }
 
     // Increment visit count
-    const visits = await redisClient.incr('site:visits');
+    const visits = await redisClient.incr("site:visits");
 
     res.json({
       visits: visits,
       message: "Visit count retrieved successfully",
-      timestamp: new Date().toISOString()
+      timestamp: new Date().toISOString(),
     });
   } catch (err) {
     console.error("Redis error in /visits:", err);
     res.status(503).json({
       error: "Service temporarily unavailable",
-      message: "Unable to connect to Redis"
+      message: "Unable to connect to Redis",
     });
   }
 });
@@ -106,20 +120,22 @@ app.use((req, res) => {
   res.status(404).json({ error: "Not found" });
 });
 
-// Global error handler 
+// Global error handler
 app.use((err, req, res, next) => {
-  console.error('Express error:', err.stack);
+  console.error("Express error:", err.stack);
   res.status(500).json({ error: "Internal server error" });
 });
 
-// Start the server 
+// Start the server
 const server = app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT} | PID: ${process.pid}`);
+  console.log(
+    `Server running on http://localhost:${PORT} | PID: ${process.pid}`,
+  );
 });
 
 // Handle server binding errors
-server.on('error', (err) => {
-  if (err.code === 'EADDRINUSE') {
+server.on("error", (err) => {
+  if (err.code === "EADDRINUSE") {
     console.error(`Port ${PORT} is already in use`);
     process.exit(1);
   }
@@ -146,7 +162,7 @@ const shutdown = (signal) => {
 
     process.exit(0);
   });
-}
+};
 
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));

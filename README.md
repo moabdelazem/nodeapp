@@ -1,6 +1,6 @@
-<h1 style="text-align: center; font-family: monospace;"> Nodejs Application Deployed With Kubernetes </h1>
+# Multi Tier Node.js Application 
 
-Simple expressjs application deployed on kubernetes cluster.
+Simple multi tier expressjs + react application deployed on kubernetes cluster.
 
 # Sample env file
 
